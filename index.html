@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NJT × Scenarios (Improved Data Handling)</title>
+
+  <link rel="stylesheet" href="jspsych/dist/jspsych.css" />
+
+  <style>
+    /* push jsPsych button groups down a bit everywhere */
+    .jspsych-html-button-response-btngroup { margin-top: 6vh; }
+    /* optional: a touch more space under the peer cards */
+    .row + .jspsych-html-button-response-btngroup { margin-top: 8vh; }
+
+    .jspsych-display-element {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background:#0f1320;
+      color:#eef2ff;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Arial;
+    }
+    .jspsych-content { max-width: 1200px; }
+
+    .big   { font-size: clamp(32px, 3.2vw, 48px); line-height: 1.3; }
+    .med   { font-size: clamp(18px, 2.0vw, 26px); }
+    .small { font-size: clamp(14px, 1.4vw, 18px); opacity: .9; }
+    .center { text-align:center; }
+    .muted { color:#b6bfd7; }
+
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap: clamp(16px, 2.5vw, 36px); align-items:stretch; margin-top:8px; }
+    .card { background:#1b2030; border-radius:20px; padding: clamp(16px, 2.2vw, 26px); box-shadow: 0 12px 36px rgba(0,0,0,.35); }
+    .arrow { font-size: clamp(80px, 10vw, 140px); line-height:1; margin: 12px 0; text-align:center; }
+    .tag { display:inline-block; padding:10px 14px; border-radius:12px; background:#12182a; font-size: clamp(14px, 1.6vw, 18px); margin:8px 0; }
+
+    .btn { padding: clamp(12px, 1.4vw, 18px) clamp(18px, 2.0vw, 26px); border-radius: 14px; border: 0; cursor: pointer; font-size: clamp(16px, 1.8vw, 20px); box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+    .btn.keep   { background:#2563eb; color:white; }
+    .btn.change { background:#f59e0b; color:black; }
+    .btn.primary { background:#6d5cff; color:white; }
+
+    canvas { background: #0b1020; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+
+    .fix { font-size: clamp(60px, 8vw, 100px); letter-spacing: 4px; }
+
+    /* Responsive slider */
+    .slider-wrap { background:#1b2030; padding: clamp(14px, 1.8vw, 22px); border-radius:18px; }
+    .live { font-size: clamp(20px, 2.2vw, 28px); margin-bottom: 8px; }
+    input[type=range] { width: 100%; height: clamp(8px, 1.2vw, 12px); border-radius: 10px; background: #2a3350; outline: none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: clamp(22px, 2.4vw, 28px); height: clamp(22px, 2.4vw, 28px); border-radius: 50%; background: #6d5cff; cursor: pointer; border: 2px solid white; }
+    input[type=range]::-moz-range-thumb { width: clamp(22px, 2.4vw, 28px); height: clamp(22px, 2.4vw, 28px); border-radius: 50%; background: #6d5cff; cursor: pointer; border: 2px solid white; }
+
+    .scenario-display { 
+      text-align: left; 
+      max-width: 900px; 
+      margin: 20px auto; 
+      line-height: 1.45; 
+      padding: 20px; 
+      background: #1b2030; 
+      border-radius: 16px; 
+      font-size: clamp(16px, 1.8vw, 20px);
+    }
+
+    /* Data status indicator */
+    #data-status {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      z-index: 9999;
+      opacity: 0.8;
+    }
+    .status-ok { background: #10b981; color: white; }
+    .status-warning { background: #f59e0b; color: black; }
+    .status-error { background: #ef4444; color: white; }
+  </style>
+</head>
+<body>
+  <script>window.API_KEY = 'saz6S7xuCzwa';</script>
+
+  <div id="jspsych-target"></div>
+  <div id="data-status" class="status-ok">Data: Ready</div>
+
+  <!-- LOCAL jsPsych core + plugins -->
+  <script src="jspsych/dist/jspsych.js"></script>
+  <script src="jspsych/dist/plugin-instructions.js"></script>
+  <script src="jspsych/dist/plugin-html-keyboard-response.js"></script>
+  <script src="jspsych/dist/plugin-canvas-keyboard-response.js"></script>
+  <script src="jspsych/dist/plugin-html-slider-response.js"></script>
+  <script src="jspsych/dist/plugin-html-button-response.js"></script>
+  <script src="jspsych/dist/plugin-survey-text.js"></script>
+  <script src="jspsych/dist/plugin-call-function.js"></script>
+  <script src="jspsych/dist/plugin-fullscreen.js"></script>
+
+  <script>
+  function initializeExperiment() {
+    console.log('NJT Experiment with improved data handling');
+
+    function getParam(p) {
+      const url = new URL(window.location.href);
+      return url.searchParams.get(p);
+    }
+
+    const PROLIFIC = {
+      PROLIFIC_PID: getParam('PROLIFIC_PID') || 'TEST_' + Math.random().toString(36).substr(2, 9),
+      STUDY_ID: getParam('STUDY_ID') || 'TEST_STUDY',
+      SESSION_ID: getParam('SESSION_ID') || 'TEST_SESSION'
+    };
+
+    // CONFIGURE YOUR DATA ENDPOINTS HERE
+    const DATA_CONFIG = {
+      // Option 1: Google Sheets (recommended for Prolific)
+      SHEETS_URL: '', // Add your Google Apps Script Web App URL here
+      
+      // Option 2: Your own server endpoint
+      SERVER_URL: 'https://njt-server.onrender.com/save', // Add your server endpoint here
+      
+      // Option 3: Formspree (simple alternative)
+      FORMSPREE_URL: '', // Add your Formspree endpoint here
+      
+      // Backup: Always create downloadable files as fallback
+      ENABLE_DOWNLOADS: true
+    };
+
+    const PROLIFIC_COMPLETION_CODE = 'C1EXAMPLE'; // Set your actual completion code
+
+    /*******************
+     *  DATA MANAGEMENT *
+     *******************/
+    let trialData = [];
+    let scenarioData = [];
+    let dataStatus = document.getElementById('data-status');
+
+    function updateDataStatus(message, type = 'ok') {
+      dataStatus.textContent = message;
+      dataStatus.className = `status-${type}`;
+    }
+
+    // Send data to server immediately after each trial/scenario
+    async function sendDataToServer(data, dataType = 'trial') {
+      const payload = {
+        participant_id: PROLIFIC.PROLIFIC_PID,
+        study_id: PROLIFIC.STUDY_ID,
+        session_id: PROLIFIC.SESSION_ID,
+        data_type: dataType,
+        timestamp: new Date().toISOString(),
+        data: data
+      };
+
+      const endpoints = [
+        DATA_CONFIG.SHEETS_URL,
+        DATA_CONFIG.SERVER_URL,
+        DATA_CONFIG.FORMSPREE_URL
+      ].filter(url => url && url.trim() !== '');
+
+      for (const endpoint of endpoints) {
+        try {
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-API-KEY': (window.API_KEY || ''), // we’ll define this later
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (response.ok) {
+            updateDataStatus(`Data: Saved (${trialData.length + scenarioData.length} records)`, 'ok');
+            return true;
+          }
+        } catch (error) {
+          console.warn(`Failed to send to ${endpoint}:`, error);
+        }
+      }
+
+      updateDataStatus('Data: Local only', 'warning');
+      return false;
+    }
+
+    function saveTrialData(data) {
+      // Add demographic info to match Python structure
+      const enrichedData = {
+        participant: PROLIFIC.PROLIFIC_PID,
+        age: jsPsych.data.get().select('age').values[0] || '',
+        gender: jsPsych.data.get().select('gender').values[0] || '',
+        main: jsPsych.data.get().select('main').values[0] || '',
+        ...data
+      };
+
+      trialData.push(enrichedData);
+      
+      // Send immediately to server
+      sendDataToServer(enrichedData, 'trial');
+    }
+
+    function saveScenarioData(data) {
+      const enrichedData = {
+        participant: PROLIFIC.PROLIFIC_PID,
+        ...data
+      };
+
+      scenarioData.push(enrichedData);
+      
+      // Send immediately to server
+      sendDataToServer(enrichedData, 'scenario');
+    }
+
+    // Generate CSV content matching Python structure
+    function generateTrialCSV() {
+      if (trialData.length === 0) return '';
+      
+      const headers = [
+        'participant', 'age', 'gender', 'main', 'block', 'block_type', 'scenario',
+        'trial_global', 'trial_in_scenario', 'left_dot_count', 'right_dot_count',
+        'correct_side', 'response', 'correct', 'response_time', 'initial_confidence',
+        'confidence_rt', 'partner_response', 'partner_confidence', 'partner_agreed',
+        'decision', 'decision_rt', 'final_confidence', 'final_confidence_rt',
+        'conf_update', 'change', 'button_location', 'dot_delta', 'new_delta',
+        'recent_performance', 'cumulative_accuracy', 'reversal_count',
+        'consecutive_correct', 'consecutive_incorrect'
+      ];
+
+      const csvRows = [headers.join(',')];
+      
+      trialData.forEach(row => {
+        const values = headers.map(header => {
+          const value = row[header];
+          if (value === null || value === undefined) return '';
+          if (typeof value === 'string' && value.includes(',')) return `"${value}"`;
+          return value;
+        });
+        csvRows.push(values.join(','));
+      });
+
+      return csvRows.join('\n');
+    }
+
+    function generateScenarioCSV() {
+      if (scenarioData.length === 0) return '';
+      
+      const headers = ['participant', 'block', 'block_type', 'scenario', 'scenario_response'];
+      const csvRows = [headers.join(',')];
+      
+      scenarioData.forEach(row => {
+        const values = headers.map(header => {
+          const value = row[header];
+          if (value === null || value === undefined) return '';
+          if (typeof value === 'string' && value.includes(',')) return `"${value.replace(/"/g, '""')}"`;
+          return value;
+        });
+        csvRows.push(values.join(','));
+      });
+
+      return csvRows.join('\n');
+    }
+
+    function downloadCSV(content, filename) {
+      if (!DATA_CONFIG.ENABLE_DOWNLOADS || !content) return;
+      
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    // Emergency data save on page unload
+    window.addEventListener('beforeunload', function(e) {
+      try {
+        const trialCSV = generateTrialCSV();
+        const scenarioCSV = generateScenarioCSV();
+        
+        if (trialCSV) downloadCSV(trialCSV, `participant_${PROLIFIC.PROLIFIC_PID}_dots.csv`);
+        if (scenarioCSV) downloadCSV(scenarioCSV, `participant_${PROLIFIC.PROLIFIC_PID}_scenarios.csv`);
+      } catch (error) {
+        console.error('Emergency save failed:', error);
+      }
+    });
+
+    /*******************
+     *  RESPONSIVE HELPERS
+     *******************/
+    function getCanvasSize() {
+      const w = Math.min(1200, Math.floor(window.innerWidth * 0.88));
+      const h = Math.min(780, Math.floor(window.innerHeight * 0.78));
+      const minW = 680, minH = 460;
+      return [Math.max(minW, w), Math.max(minH, h)];
+    }
+    
+    function sliderWidth() {
+      return Math.min(1000, Math.floor(window.innerWidth * 0.9));
+    }
+    
+    function sizeOK() {
+      const [w, h] = getCanvasSize();
+      return (w >= 800 && h >= 520);
+    }
+
+    /*******************
+     *  TASK CONSTANTS *
+     *******************/
+    const TRIALS_PER_SCENARIO = 16;
+    const PRACTICE_TRIALS = 2;
+    const BASE_DOTS = 50;
+    const STIMULUS_DURATION = 1500;
+    const BALANCE_WINDOW = 80;
+    const MAX_STREAK = 5;
+
+    /*******************
+     *  STAIRCASE (Matching Python exactly) *
+     *******************/
+    const staircase = {
+      current_delta: 0.15,
+      min_delta: 0.02,
+      max_delta: 0.50,
+      step_size_large: 0.04,
+      step_size_small: 0.01,
+      target_accuracy: 0.60,
+      reversal_count: 0,
+      last_direction: null,
+      consecutive_correct: 0,
+      consecutive_incorrect: 0,
+      performance_window: [],
+      adaptation_active: true
+    };
+
+    function update_staircase(correct) {
+      staircase.performance_window.push(correct ? 1 : 0);
+      if (staircase.performance_window.length > 20) {
+        staircase.performance_window.shift();
+      }
+
+      let recent_performance;
+      if (staircase.performance_window.length >= 10) {
+        const sum = staircase.performance_window.reduce((a, b) => a + b, 0);
+        recent_performance = sum / staircase.performance_window.length;
+      } else {
+        recent_performance = staircase.target_accuracy;
+      }
+
+      const performance_error = Math.abs(recent_performance - staircase.target_accuracy);
+      const step_size = (performance_error > 0.15) ? staircase.step_size_large : staircase.step_size_small;
+
+      if (correct) {
+        staircase.consecutive_correct += 1;
+        staircase.consecutive_incorrect = 0;
+      } else {
+        staircase.consecutive_incorrect += 1;
+        staircase.consecutive_correct = 0;
+      }
+
+      let new_direction = staircase.last_direction;
+
+      if (recent_performance > staircase.target_accuracy + 0.05) {
+        new_direction = 'down';
+        staircase.current_delta = Math.max(
+          staircase.min_delta,
+          staircase.current_delta - step_size
+        );
+      } else if (recent_performance < staircase.target_accuracy - 0.05) {
+        new_direction = 'up';
+        staircase.current_delta = Math.min(
+          staircase.max_delta,
+          staircase.current_delta + step_size
+        );
+      } else {
+        if (correct && staircase.consecutive_correct >= 3) {
+          new_direction = 'down';
+          staircase.current_delta = Math.max(
+            staircase.min_delta,
+            staircase.current_delta - staircase.step_size_small
+          );
+        } else if (!correct && staircase.consecutive_incorrect >= 2) {
+          new_direction = 'up';
+          staircase.current_delta = Math.min(
+            staircase.max_delta,
+            staircase.current_delta + staircase.step_size_small
+          );
+        }
+      }
+
+      if (staircase.last_direction && new_direction &&
+        staircase.last_direction !== new_direction) {
+        staircase.reversal_count += 1;
+      }
+
+      staircase.last_direction = new_direction;
+
+      return { new_delta: staircase.current_delta, recent_performance: recent_performance };
+    }
+
+    /*******************
+     *  BALANCING      *
+     *******************/
+    function has_long_streak(seq, max_run = 5) {
+      let run = 1;
+      for (let i = 1; i < seq.length; i++) {
+        run = (seq[i] === seq[i - 1]) ? run + 1 : 1;
+        if (run > max_run) return true;
+      }
+      return false;
+    }
+
+    function make_balanced_chunk(n, a, b, max_run = 5) {
+      if (n % 2 !== 0) throw new Error('Chunk size must be even');
+      while (true) {
+        const chunk = Array(n / 2).fill(a).concat(Array(n / 2).fill(b));
+        for (let i = chunk.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [chunk[i], chunk[j]] = [chunk[j], chunk[i]];
+        }
+        if (!has_long_streak(chunk, max_run)) return chunk;
+      }
+    }
+
+    function make_block_flags(total_trials, window = 80, max_run = 5, values = ['A', 'B']) {
+      if (total_trials % window !== 0) throw new Error('total_trials must be multiple of window');
+      const out = [];
+      for (let i = 0; i < total_trials / window; i++) {
+        out.push(...make_balanced_chunk(window, values[0], values[1], max_run));
+      }
+      return out;
+    }
+
+    /*******************
+     *  CANVAS DRAW    *
+     *******************/
+    function generate_positions(n, cx, cy, radius) {
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const the_r = radius * Math.sqrt(Math.random());
+        const x = cx + the_r * Math.cos(angle);
+        const y = cy + the_r * Math.sin(angle);
+        pts.push([x, y]);
+      }
+      return pts;
+    }
+
+    function draw_stimulus(canvas, left_count, right_count) {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const leftCenter = [W * 0.24, H * 0.52];
+      const rightCenter = [W * 0.76, H * 0.52];
+      const areaRadius = Math.min(W, H) * 0.18;
+      const dotR = Math.max(2, Math.round(Math.min(W, H) * 0.010));
+
+      ctx.globalAlpha = 0.10;
+      ctx.fillStyle = '#93c5fd';
+      ctx.beginPath(); ctx.arc(leftCenter[0], leftCenter[1], areaRadius, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(rightCenter[0], rightCenter[1], areaRadius, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = '#ffffff';
+      const L = generate_positions(left_count, leftCenter[0], leftCenter[1], areaRadius);
+      const R = generate_positions(right_count, rightCenter[0], rightCenter[1], areaRadius);
+      for (const [x, y] of L) { ctx.beginPath(); ctx.arc(x, y, dotR, 0, Math.PI * 2); ctx.fill(); }
+      for (const [x, y] of R) { ctx.beginPath(); ctx.arc(x, y, dotR, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    /*******************
+     *  SCENARIO TEXTS *
+     *******************/
+    const financial_scenarios = {
+      display_scenario_fi_1: "A colleague tells you about an investment that could return 30% in six months, but you must transfer €500 immediately and there is no guarantee you will recover your principal. Would you take the risk? Why or why not?",
+      display_scenario_fi_2: "After a minor accident at home, you need urgent care. You learn that your health insurance will not cover €700 of the medical costs. How would you handle this expense?",
+      display_scenario_fi_3: "Your employer reduces your hours for the next few months, effectively cutting your income by about €600 per month. How would you manage this situation?",
+      display_scenario_fi_4: "You rent an apartment for €800 per month. Your landlord informs you that the rent will increase by 15% starting next month due to rising costs. What do you do?",
+      display_scenario_fi_5: "You receive an electricity bill that is much higher than usual (€500 instead of €250) due to a tariff change or an estimated reading error. How would you deal with this bill?"
+    };
+
+    const neutral_scenarios = {
+      display_scenario_ne_1: "You are finalizing an important report on your computer and, just before saving, the file becomes corrupted. You realize you have lost several hours of work. How do you respond?",
+      display_scenario_ne_2: "A close friend or colleague has seemed distant and is avoiding conversation. Through someone else you hear they believe you said something negative about them, which isn't true. How would you handle this situation?",
+      display_scenario_ne_3: "You are part of a community/volunteer group and the main organizer of an upcoming event falls ill three days before the date. The team asks you to take the lead. How would you organize things?",
+      display_scenario_ne_4: "At work, your manager assigns you a task you have never done before, provides minimal instructions, and expects a high-quality result on a short deadline. How do you approach this?",
+      display_scenario_ne_5: "You are invited to a professional conference where you could meet influential people in your field, but it falls on the same day as a long-planned family event. What would you choose to do, and why?"
+    };
+
+    function parityFromString(s) {
+      let sum = 0;
+      for (const ch of s) sum += ch.charCodeAt(0);
+      return sum % 2;
+    }
+
+    let total_trials = 0, total_correct = 0;
+
+    const jsPsych = initJsPsych({
+      display_element: 'jspsych-target',
+      on_finish: async function() {
+        updateDataStatus('Finalizing...', 'warning');
+        
+        // Final data save attempt
+        try {
+          const finalPayload = {
+            participant_id: PROLIFIC.PROLIFIC_PID,
+            study_id: PROLIFIC.STUDY_ID,
+            session_id: PROLIFIC.SESSION_ID,
+            completion_time: new Date().toISOString(),
+            total_trials: total_trials,
+            total_correct: total_correct,
+            trial_data_count: trialData.length,
+            scenario_data_count: scenarioData.length
+          };
+
+          await sendDataToServer(finalPayload, 'completion');
+        } catch (error) {
+          console.error('Final save failed:', error);
+        }
+
+        // Download backup files
+        const trialCSV = generateTrialCSV();
+        const scenarioCSV = generateScenarioCSV();
+        
+        if (trialCSV) downloadCSV(trialCSV, `participant_${PROLIFIC.PROLIFIC_PID}_dots.csv`);
+        if (scenarioCSV) downloadCSV(scenarioCSV, `participant_${PROLIFIC.PROLIFIC_PID}_scenarios.csv`);
+
+        // Redirect to Prolific
+        const cc = encodeURIComponent(PROLIFIC_COMPLETION_CODE || '');
+        if (cc && cc !== 'XXXXXXX' && getParam('PROLIFIC_PID')) {
+          window.location.href = `https://app.prolific.com/submissions/complete?cc=${cc}`;
+        } else {
+          document.body.innerHTML = '<div class="center big">Thank you! You may close this tab.</div>';
+        }
+      }
+    });
+
+    /*******************
+     *  DEMOGRAPHICS   *
+     *******************/
+    const demographics = {
+      type: jsPsychSurveyText,
+      questions: [
+        { prompt: 'Age:', name: 'age', required: true },
+        { prompt: 'Gender (M/F/Other):', name: 'gender', required: true },
+        { prompt: 'Dominant hand (Left/Right/Both):', name: 'main', required: true }
+      ],
+      on_finish: function(data) {
+        jsPsych.data.addProperties({
+          age: data.response.age,
+          gender: data.response.gender,
+          main: data.response.main
+        });
+      }
+    };
+
+    /*******************
+     *  FULLSCREEN + SIZE CHECK
+     *******************/
+    const go_fullscreen = {
+      type: jsPsychFullscreen,
+      fullscreen_mode: true,
+      message: '<div class="center"><div class="big">Before we start</div><p class="med">We will enter <b>full screen</b> to ensure everything fits nicely.</p></div>',
+      button_label: 'Enter full screen'
+    };
+
+    const size_gate = {
+      timeline: [{
+        type: jsPsychHtmlButtonResponse,
+        stimulus: '<div class="center"><div class="big">Adjust your window</div><div class="med">Please maximize the window or zoom out (Ctrl + 0) so the content fits comfortably.</div><div class="small muted" style="margin-top:8px;">Minimum recommended: about 800×520 in full screen.</div></div>',
+        choices: ['Re-check size'],
+        button_html: ['<button class="btn primary">%choice%</button>']
+      }],
+      loop_function: function() { return !sizeOK(); }
+    };
+
+    /*******************
+     *  INSTRUCTIONS   *
+     *******************/
+    const instructions_pages = [
+      `<div class="center">
+        <div class="big">Welcome!</div>
+        <p class="med">We are exploring the mechanisms of reading, with a focus on word recognition and interpretation.</p>
+        <p class="med">You will read different situations, think about their content, then complete an additional task before answering questions about the scenario.</p>
+      </div>`,
+
+      `<div class="center">
+        <div class="big">Perceptual Task</div>
+        <p class="med">You will see two sets of dots: one on the left and one on the right side of the screen.</p>
+        <p class="med">Your goal is to estimate which set contains <b>more</b> dots.</p>
+        <div class="small muted">Use the <b>Left</b> / <b>Right</b> arrow keys on your keyboard to respond.</div>
+      </div>`,
+
+      `<div class="center">
+        <div class="big">Confidence Rating</div>
+        <p class="med">After each choice, you will rate how confident you are in your decision using a scale from 1 to 100.</p>
+        <p class="small muted">1 = Not confident at all, 100 = Very confident</p>
+      </div>`,
+
+      `<div class="center">
+        <div class="big">Peer Feedback</div>
+        <p class="med">You will then see a choice and confidence rating from a <b>peer</b>.</p>
+        <p class="med">This peer is someone who previously completed the same task. Like you, they had no prior knowledge or training on this dot estimation task.</p>
+        <p class="med">After seeing their response, you can choose to <span style="color:#2563eb;">KEEP</span> or <span style="color:#f59e0b;">CHANGE</span> your answer.</p>
+      </div>`,
+
+      `<div class="center">
+        <div class="big">Second Confidence Rating</div>
+        <p class="med">After making your keep/change decision, you will rate how confident you feel in your decision again.</p>
+        <p class="small muted">You must move the slider at least once, even if you want to keep the same confidence level.</p>
+      </div>`
+    ];
+
+    const instructions = {
+      type: jsPsychInstructions,
+      pages: instructions_pages,
+      show_clickable_nav: true,
+      allow_backward: true,
+      button_label_next: 'Continue',
+      button_label_previous: 'Back'
+    };
+
+    /*******************
+     *  TRIAL TEMPLATE *
+     *******************/
+    function build_trial_timeline({ left_dots, right_dots, correct_side, partner_agrees, button_location, trial_in_scenario, scenario_name, block_type, block_idx, is_practice = false }) {
+      const tl = [];
+
+      let response = null, rt = null, correct = null;
+      let conf1 = null, conf1_rt = null;
+      let partner_response = null, partner_confidence = null, decision = null, decision_rt = null;
+      let conf2 = null, conf2_rt = null;
+
+      const delta_before = staircase.current_delta;
+
+      // Fixation cross
+      tl.push({
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: '<div class="center fix">+</div>',
+        choices: 'NO_KEYS',
+        trial_duration: 500
+      });
+
+      // Stimulus presentation
+      tl.push({
+        type: jsPsychCanvasKeyboardResponse,
+        canvas_size: getCanvasSize,
+        stimulus: function(c) { draw_stimulus(c, left_dots, right_dots); },
+        choices: ['arrowleft', 'arrowright'],
+        trial_duration: STIMULUS_DURATION,
+        response_ends_trial: true,
+        on_finish: d => {
+          if (d.response !== null) {
+            response = (d.response === 'arrowleft') ? 'left' : 'right';
+            rt = d.rt;
+            correct = (response === correct_side);
+          }
+        }
+      });
+
+      // If no response during stimulus, prompt for response
+      tl.push({
+        timeline: [{
+          type: jsPsychHtmlKeyboardResponse,
+          stimulus: '<div class="center med">Please reply (LEFT or RIGHT)</div>',
+          choices: ['arrowleft', 'arrowright'],
+          on_finish: d => {
+            response = (d.response === 'arrowleft') ? 'left' : 'right';
+            rt = d.rt;
+            correct = (response === correct_side);
+          }
+        }],
+        conditional_function: () => response === null
+      });
+
+      // First confidence rating
+      tl.push({
+        type: jsPsychHtmlSliderResponse,
+        stimulus: '<div class="center med">Rate your confidence</div><div class="slider-wrap"><div class="live">Value: <span id="live1">50</span></div></div>',
+        labels: ['Not confident at all', 'Very confident'],
+        min: 1, max: 100, step: 1,
+        slider_start: 50,
+        slider_width: sliderWidth,
+        require_movement: true,
+        on_load: () => {
+          const slider = document.querySelector('input[type="range"]');
+          const out = document.getElementById('live1');
+          if (slider && out) {
+            out.textContent = slider.value;
+            slider.addEventListener('input', e => out.textContent = e.target.value);
+          }
+        },
+        on_finish: d => { conf1 = Math.round(d.response); conf1_rt = d.rt; }
+      });
+
+      // Brief fixation
+      tl.push({
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: '<div class="center fix">+</div>',
+        choices: 'NO_KEYS',
+        trial_duration: 250
+      });
+
+      // Partner feedback display
+      tl.push({
+        type: jsPsychHtmlButtonResponse,
+        stimulus: function() {
+          partner_response = partner_agrees ? response : (response === 'left' ? 'right' : 'left');
+
+          let partner_confidence_mean;
+          if (Math.random() < 0.5) {
+            partner_confidence_mean = conf1 - 10;
+          } else {
+            partner_confidence_mean = conf1 + 10;
+          }
+
+          const sample = partner_confidence_mean + (Math.random() * 30 - 15);
+          partner_confidence = Math.round(Math.min(100, Math.max(0, sample)));
+
+          const pArrow = response === 'right' ? '&rarr;' : '&larr;';
+          const peerArrow = partner_response === 'right' ? '&rarr;' : '&larr;';
+
+          const practiceNote = (is_practice)
+            ? `<div class="small muted" style="margin-top:12px;">
+                Practice note: The peer <b>${partner_agrees ? 'agrees' : 'disagrees'}</b> with your choice on this trial.
+              </div>`
+            : '';
+
+          return `
+            <div class="row">
+              <div class="card">
+                <div class="small muted">YOUR CHOICE</div>
+                <div class="arrow">${pArrow}</div>
+                <div class="tag">Your confidence: <b>${conf1}%</b></div>
+              </div>
+              <div class="card">
+                <div class="small muted">PEER'S CHOICE</div>
+                <div class="arrow">${peerArrow}</div>
+                <div class="tag">Peer's confidence: <b>${partner_confidence}%</b></div>
+              </div>
+            </div>
+            ${practiceNote}`;
+        },
+        choices: function() {
+          return (button_location === 'left_keep_right_change') ? ['KEEP', 'CHANGE'] : ['CHANGE', 'KEEP'];
+        },
+        button_html: function() {
+          const leftFirst = (button_location === 'left_keep_right_change');
+          const b1 = leftFirst ? 'btn keep' : 'btn change';
+          const b2 = leftFirst ? 'btn change' : 'btn keep';
+          return [
+            `<button class="${b1}">%choice%</button>`,
+            `<button class="${b2}">%choice%</button>`
+          ];
+        },
+        on_finish: d => {
+          decision_rt = d.rt;
+          const leftFirst = (button_location === 'left_keep_right_change');
+          decision = leftFirst ? (d.response === 0 ? 'keep' : 'change')
+            : (d.response === 0 ? 'change' : 'keep');
+        }
+      });
+
+      // Brief fixation
+      tl.push({
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: '<div class="center fix">+</div>',
+        choices: 'NO_KEYS',
+        trial_duration: 250
+      });
+
+      // Second confidence rating
+      tl.push({
+        type: jsPsychHtmlSliderResponse,
+        stimulus: '<div class="center med">Rate your confidence again</div><div class="slider-wrap"><div class="live">Value: <span id="live2">0</span></div></div>',
+        labels: ['Not confident at all', 'Very confident'],
+        min: 1, max: 100, step: 1,
+        slider_start: function() { return conf1; },
+        slider_width: sliderWidth,
+        require_movement: true,
+        on_load: () => {
+          const slider = document.querySelector('input[type="range"]');
+          const out = document.getElementById('live2');
+          if (slider && out) {
+            out.textContent = slider.value;
+            slider.addEventListener('input', e => out.textContent = e.target.value);
+          }
+        },
+        on_finish: d => { conf2 = Math.round(d.response); conf2_rt = d.rt; }
+      });
+
+      // Data recording - SAVE IMMEDIATELY after each trial
+      tl.push({
+        type: jsPsychCallFunction,
+        func: () => {
+          total_trials += 1;
+          if (correct !== null) total_correct += (correct ? 1 : 0);
+          const cum_acc = total_correct / Math.max(1, total_trials);
+          const up = update_staircase(!!correct);
+
+          const trialData = {
+            block: block_idx ?? null,
+            block_type: block_type ?? null,
+            scenario: scenario_name ?? null,
+            trial_global: total_trials,
+            trial_in_scenario: trial_in_scenario ?? null,
+            left_dot_count: left_dots,
+            right_dot_count: right_dots,
+            correct_side: correct_side,
+            response: response,
+            correct: correct ? 1 : 0,
+            response_time: rt,
+            initial_confidence: conf1,
+            confidence_rt: conf1_rt,
+            partner_response: partner_response,
+            partner_confidence: partner_confidence,
+            partner_agreed: partner_agrees ? 1 : 0,
+            decision: decision,
+            decision_rt: decision_rt,
+            final_confidence: conf2,
+            final_confidence_rt: conf2_rt,
+            conf_update: (conf2 - conf1),
+            change: (decision === 'change') ? 1 : 0,
+            button_location: button_location,
+            dot_delta: delta_before,
+            new_delta: up.new_delta,
+            recent_performance: up.recent_performance,
+            cumulative_accuracy: cum_acc,
+            reversal_count: staircase.reversal_count,
+            consecutive_correct: staircase.consecutive_correct,
+            consecutive_incorrect: staircase.consecutive_incorrect
+          };
+
+          // Save trial data immediately
+          saveTrialData(trialData);
+        }
+      });
+
+      return tl;
+    }
+
+    /*******************
+     *  PRACTICE
+     *******************/
+    function build_practice_timeline() {
+      const tl = [];
+      tl.push({
+        type: jsPsychHtmlButtonResponse,
+        stimulus: '<div class="center big">Practice</div><div class="center med">You will complete two example trials to get familiar with the task flow.</div>',
+        choices: ['Start practice'],
+        button_html: ['<button class="btn primary">%choice%</button>']
+      });
+
+      const practice_delta = 0.25;
+      const order = Math.random() < 0.5 ? ['left', 'right'] : ['right', 'left'];
+
+      for (let i = 0; i < 2; i++) {
+        const correct_side = order[i];
+        const left_dots = (correct_side === 'left') ? Math.round(BASE_DOTS * (1 + practice_delta)) : BASE_DOTS;
+        const right_dots = (correct_side === 'right') ? Math.round(BASE_DOTS * (1 + practice_delta)) : BASE_DOTS;
+        const partner_agrees = (i === 0);
+        const button_location = (Math.random() < 0.5) ? 'left_keep_right_change' : 'right_keep_left_change';
+
+        tl.push(...build_trial_timeline({
+          left_dots, right_dots, correct_side, partner_agrees, button_location,
+          trial_in_scenario: i + 1, scenario_name: 'practice', block_type: 'practice',
+          block_idx: 0, is_practice: true
+        }));
+      }
+
+      tl.push({
+        type: jsPsychHtmlButtonResponse,
+        stimulus: '<div class="center big">Practice complete</div><div class="center med">You are now ready to begin the main experiment.</div>',
+        choices: ['Continue to main experiment'],
+        button_html: ['<button class="btn primary">%choice%</button>']
+      });
+      return tl;
+    }
+
+    /*******************
+     *  BLOCK BUILDER  *
+     *******************/
+    function build_block_timeline(block_idx, block_type, scenarios_obj) {
+      const tl = [];
+
+      tl.push({
+        type: jsPsychHtmlButtonResponse,
+        stimulus: `<div class="center big">BLOCK ${block_idx} / 2</div>
+                  <div class="center med">For each scenario: you will read it, then complete 16 trials.<br>
+                   You will answer the scenario question <b>after</b> those 16 trials.</div>`,
+        choices: ['Start block'],
+        button_html: ['<button class="btn primary">%choice%</button>']
+      });
+
+      const scenario_keys = Object.keys(scenarios_obj);
+      for (let i = scenario_keys.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [scenario_keys[i], scenario_keys[j]] = [scenario_keys[j], scenario_keys[i]];
+      }
+
+      const block_total = 5 * TRIALS_PER_SCENARIO;
+      const agree_flags_block = make_block_flags(block_total, BALANCE_WINDOW, MAX_STREAK, [true, false]);
+      const correct_side_block = make_block_flags(block_total, BALANCE_WINDOW, MAX_STREAK, ['left', 'right']);
+
+      let agree_idx = 0, side_idx = 0;
+
+      for (const scenario_key of scenario_keys) {
+        const scenario_text = scenarios_obj[scenario_key];
+
+        // Scenario display
+        tl.push({
+          type: jsPsychHtmlKeyboardResponse,
+          stimulus: `<div class="center">
+                      <div class="big">Scenario</div>
+                      <div class="scenario-display">${scenario_text}</div>
+                      <div class="center med" style="margin-top: 20px;">
+                        Press <b>ENTER</b> when you are finished reading.<br>
+                        <span class="small muted">You will answer questions about this scenario AFTER performing the choice trials.</span>
+                      </div>
+                    </div>`,
+          choices: ['Enter'],
+          response_ends_trial: true
+        });
+
+        // 16 trials for this scenario
+        for (let t = 0; t < TRIALS_PER_SCENARIO; t++) {
+          const partner_agrees = agree_flags_block[agree_idx++];
+          const correct_side = correct_side_block[side_idx++];
+          const delta = staircase.current_delta;
+          const left_dots = (correct_side === 'left') ? Math.round(BASE_DOTS * (1 + delta)) : BASE_DOTS;
+          const right_dots = (correct_side === 'right') ? Math.round(BASE_DOTS * (1 + delta)) : BASE_DOTS;
+          const button_location = (Math.random() < 0.5) ? 'left_keep_right_change' : 'right_keep_left_change';
+
+          tl.push(...build_trial_timeline({
+            left_dots, right_dots, correct_side, partner_agrees, button_location,
+            trial_in_scenario: t + 1, scenario_name: scenario_key, block_type, block_idx
+          }));
+        }
+
+        // Scenario response collection
+        tl.push({
+          type: jsPsychHtmlButtonResponse,
+          stimulus: '<div class="center med">Now please answer the question from the scenario you just read.<br><br><span class="small muted">Think back to the scenario you read before the trials.</span></div>',
+          choices: ['Start typing'],
+          button_html: ['<button class="btn primary">%choice%</button>']
+        });
+
+        tl.push({
+          type: jsPsychSurveyText,
+          questions: [{
+            prompt: '<strong>Your answer to the scenario:</strong>',
+            rows: 6,
+            columns: 80,
+            required: true
+          }],
+          on_finish: d => {
+            const resp = (d.response && d.response.Q0) ? d.response.Q0 : '';
+            
+            const scenarioData = {
+              block: block_idx,
+              block_type: block_type,
+              scenario: scenario_key,
+              scenario_response: resp
+            };
+
+            // Save scenario data immediately
+            saveScenarioData(scenarioData);
+          }
+        });
+      }
+      return tl;
+    }
+
+    /*******************
+     *  BUILD TIMELINE *
+     *******************/
+    const timeline = [];
+    timeline.push(go_fullscreen);
+    timeline.push(size_gate);
+    timeline.push(demographics);
+    timeline.push(instructions);
+    timeline.push(...build_practice_timeline());
+
+    // Block order determination
+    const parity = parityFromString(PROLIFIC.PROLIFIC_PID);
+    const order = parity === 0 ? [['financial', financial_scenarios], ['neutral', neutral_scenarios]]
+      : [['neutral', neutral_scenarios], ['financial', financial_scenarios]];
+    
+    jsPsych.data.addProperties({ block_order: order.map(x => x[0]).join('>') });
+
+    timeline.push(...build_block_timeline(1, order[0][0], order[0][1]));
+    timeline.push(...build_block_timeline(2, order[1][0], order[1][1]));
+
+    timeline.push({
+      type: jsPsychHtmlButtonResponse,
+      stimulus: '<div class="center big">Thank you for participating!</div><div class="center med muted">Your data has been saved automatically.</div>',
+      choices: ['Finish'],
+      button_html: ['<button class="btn primary">%choice%</button>'],
+      on_finish: function() {
+        jsPsych.data.addProperties({ END_TIME: new Date().toISOString() });
+      }
+    });
+
+    jsPsych.run(timeline);
+  }
+
+  // Initialize experiment when jsPsych is loaded
+  if (typeof initJsPsych !== 'undefined') {
+    initializeExperiment();
+  } else {
+    document.body.innerHTML = '<div style="padding:20px; max-width:800px; margin:40px auto; background:#121933; border-radius:16px; color:#fff;">' +
+      '<h2>Local jsPsych files not found</h2>' +
+      '<p>Place jsPsych <code>dist</code> files under <code>jspsych/dist/</code> next to this file, then reload.</p>' +
+      '<p>Required files: <code>jspsych.js</code>, <code>jspsych.css</code>, <code>plugin-instructions.js</code>, <code>plugin-html-keyboard-response.js</code>, <code>plugin-canvas-keyboard-response.js</code>, <code>plugin-html-slider-response.js</code>, <code>plugin-html-button-response.js</code>, <code>plugin-survey-text.js</code>, <code>plugin-call-function.js</code>, <code>plugin-fullscreen.js</code>.</p>' +
+      '</div>';
+  }
+
+  </script>
+</body>
+</html>
