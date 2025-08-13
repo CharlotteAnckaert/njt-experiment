@@ -1,7 +1,0 @@
-participant_id,trial,left_dots,right_dots,correct_side,response,correct,response_time,dot_delta,new_delta,recent_performance,cumulative_accuracy,reversal_count,consecutive_correct,consecutive_incorrect
-112,1,57,50,left,right,False,1.5818209999706596,0.15,0.15,0.6,0.0,0,0,1
-112,2,57,50,left,left,True,1.5819019000045955,0.15,0.15,0.6,0.5,0,1,0
-112,3,57,50,left,right,False,1.581369400024414,0.15,0.15,0.6,0.3333333333333333,0,0,1
-112,4,57,50,left,left,True,1.581678899936378,0.15,0.15,0.6,0.5,0,1,0
-112,5,50,57,right,left,False,1.5488988999277353,0.15,0.15,0.6,0.4,0,0,1
-112,6,57,50,left,right,False,1.5474452000344172,0.15,0.16,0.6,0.3333333333333333,0,0,2
